@@ -15,7 +15,7 @@ main{max-width:760px;margin:auto;padding:14px;display:grid;gap:13px}
 h2{font-size:18px;margin:0 0 11px}.row{display:flex;gap:8px;align-items:center}.row>*{min-width:0}
 button,input{font:inherit;border-radius:11px}button{border:0;padding:11px 14px;background:var(--green);color:white;font-weight:650;cursor:pointer}button.secondary{background:#eaf1ed;color:var(--green)}button.warn{background:#fff0e8;color:#a34222}button:disabled{opacity:.45}
 input{border:1px solid #cfcfc7;padding:11px;width:100%;background:white;color:var(--dark)}
-#video{width:100%;max-height:270px;object-fit:cover;background:#17231f;border-radius:12px;display:none;margin-top:10px}
+#video{width:100%;max-height:360px;object-fit:contain;background:#17231f;border-radius:12px;display:none;margin-top:10px}
 .status{font-size:13px;color:#66766f;margin-top:8px;min-height:18px}
 .products{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .prod{border:1px solid var(--line);border-radius:12px;padding:10px;text-align:left;background:#fff;color:var(--dark);font-weight:600}
@@ -62,7 +62,7 @@ footer{text-align:center;color:#7b817b;font-size:12px;padding:8px 12px 25px}
 </section>
 </main>
 <footer>Jeu de caisse — monnaie et produits fictifs. Aucun paiement réel.</footer>
-<script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.23.0/umd/index.min.js" integrity="sha384-0ASr5PEWAMtTnWsn0PzKmioHVDA4+QqFiJr94io/0DCrGP6E1gRAmbO6O8y5WZW9" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/barcode-detector@3.2.6/dist/iife/ponyfill.js" integrity="sha384-SC+eeXw6D/wcY+7WXZ/FOrAewXC8KjstorLGl/wE/i/pnh5n3WzfaIuDyOHylAof" crossorigin="anonymous"></script>
 <script>
 const items=[
 {name:"Pâtes spaghetti 500 g",price:1.49,code:"PATES SPAGHETTI 500G",short:"2001"},
@@ -91,12 +91,16 @@ function render(){resetPayment();let total=0;let arr=[...cart.entries()];$('cart
 let audio=null;
 function unlockAudio(){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;audio=audio||new A();if(audio.state!=='running')audio.resume().catch(()=>{});}
 function beep(){if(!audio)return;const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime;o.type='square';o.frequency.value=1050;g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.25,t+0.005);g.gain.setValueAtTime(0.25,t+0.11);g.gain.exponentialRampToValueAtTime(0.0001,t+0.13);o.connect(g).connect(audio.destination);o.start(t);o.stop(t+0.14);}
-async function startScan(){unlockAudio();if(!window.ZXing||!navigator.mediaDevices?.getUserMedia){$('status').textContent="Scanner indisponible. Vérifie ta connexion et ouvre la page en HTTPS, ou utilise la saisie manuelle.";return;}$('start').disabled=true;try{
-const hints=new Map([[ZXing.DecodeHintType.POSSIBLE_FORMATS,[ZXing.BarcodeFormat.CODE_128,ZXing.BarcodeFormat.EAN_13,ZXing.BarcodeFormat.EAN_8]],[ZXing.DecodeHintType.TRY_HARDER,true]]);
-detector=new ZXing.BrowserMultiFormatReader(hints);
-stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false});$('video').srcObject=stream;$('video').style.display='block';await $('video').play();$('stop').disabled=false;$('status').textContent="Pointe la caméra vers un code-barres : l'ajout est automatique.";scanLoop=true;scan();}
+const FORMATS=['code_128','ean_13','ean_8'];
+// Lecteur du navigateur s'il existe (rapide sur Android), sinon ZXing (WebAssembly)
+async function makeDetector(){try{if(window.BarcodeDetector&&(await BarcodeDetector.getSupportedFormats()).includes('code_128'))return new BarcodeDetector({formats:FORMATS});}catch(e){}return window.BarcodeDetectionAPI?new BarcodeDetectionAPI.BarcodeDetector({formats:FORMATS}):null;}
+// Mise au point continue et leger zoom, quand la camera le permet
+async function tuneCamera(track){const c=track.getCapabilities?.()||{};const set=o=>track.applyConstraints({advanced:[o]}).catch(()=>{});if(c.focusMode?.includes('continuous'))await set({focusMode:'continuous'});if(c.zoom)await set({zoom:Math.min(c.zoom.max,Math.max(c.zoom.min,1.5))});}
+async function startScan(){unlockAudio();if(!navigator.mediaDevices?.getUserMedia){$('status').textContent="Scanner indisponible. Ouvre la page en HTTPS, ou utilise la saisie manuelle.";return;}$('start').disabled=true;try{detector=await makeDetector();
+if(!detector){$('start').disabled=false;$('status').textContent="Scanner indisponible. Vérifie ta connexion, ou utilise la saisie manuelle.";return;}
+stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false});$('video').srcObject=stream;$('video').style.display='block';await $('video').play();await tuneCamera(stream.getVideoTracks()[0]);$('stop').disabled=false;$('status').textContent="Pointe la caméra vers un code-barres : l'ajout est automatique.";scanLoop=true;scan(stream);}
 catch(e){stopScan();$('status').textContent="Caméra inaccessible. Vérifie l'autorisation caméra et ouvre cette page en HTTPS.";}}
-function scan(){if(!scanLoop||!stream)return;try{let raw=detector.decode($('video')).getText(),now=Date.now();let isNew=raw!==lastCode||now-lastAt>1400;lastCode=raw;lastAt=now;if(isNew){let item=findItem(raw);add(item);if(item){beep();navigator.vibrate?.(80);}else $('status').textContent="Code lu mais inconnu : "+raw;}}catch(e){}setTimeout(scan,150);}
+async function scan(current){if(!scanLoop||stream!==current)return;try{let found=await detector.detect($('video'));if(found.length&&scanLoop&&stream===current){let raw=found[0].rawValue,now=Date.now();let isNew=raw!==lastCode||now-lastAt>1400;lastCode=raw;lastAt=now;if(isNew){let item=findItem(raw);add(item);if(item){beep();navigator.vibrate?.(80);}else $('status').textContent="Code lu mais inconnu : "+raw;}}}catch(e){$('status').textContent="Lecture impossible. Vérifie ta connexion puis relance le scanner.";}setTimeout(()=>scan(current),40);}
 function stopScan(){scanLoop=false;if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$('video').style.display='none';$('start').disabled=false;$('stop').disabled=true;}
 $('start').onclick=startScan;$('stop').onclick=stopScan;
 function manualAdd(){unlockAudio();let raw=$('manual').value;let x=findItem(raw);if(!x){let s=raw.trim().toLowerCase();x=items.find(a=>a.name.toLowerCase().includes(s)&&s.length>2);}add(x);if(x)beep();$('manual').value='';}
