@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#176b55">
-<title>Mini Marché — Ma petite caisse</title>
+<title>Slime Market — Ma petite caisse</title>
 <style>
 :root{--green:#176b55;--dark:#17352d;--cream:#f7f5ef;--line:#e4e0d6;--orange:#f2a93b}
 *{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--dark);font:16px system-ui,-apple-system,Segoe UI,sans-serif}
@@ -30,7 +30,7 @@ footer{text-align:center;color:#7b817b;font-size:12px;padding:8px 12px 25px}
 </style>
 </head>
 <body>
-<header><h1>🛒 Mini Marché</h1><p>La petite caisse de la maison</p></header>
+<header><h1>🛒 Slime Market</h1><p>La petite caisse de la maison</p></header>
 <main>
 <section class="card wide">
 <h2>Scanner un article</h2>
@@ -96,7 +96,7 @@ $('addManual').onclick=manualAdd;$('manual').addEventListener('keydown',e=>{if(e
 $('clear').onclick=()=>{cart.clear();render();$('changeResult').textContent='';};
 $('change').onclick=()=>{let total=cartCents(),given=givenCents();$('changeResult').textContent=given===null?'Saisis la somme donnée.':Number.isNaN(given)?'Somme non valide (ex. 20,00).':given<total?'Il manque '+euro((total-given)/100):'Monnaie à rendre : '+euro((given-total)/100);};
 $('given').addEventListener('input',resetPayment);
-function makeReceipt(){let arr=[...cart.entries()];if(!arr.length){$('status').textContent="Ajoute au moins un article avant d'encaisser.";return;}let given=givenCents();if(given!==null&&!(given>=cartCents())){$('receiptCard').classList.add('hidden');$('change').onclick();return;}let total=0,lines=arr.map(([k,q])=>{let x=items.find(a=>a.code===k),sub=x.price*q;total+=sub;return `${x.name}\n ${q} x ${euro(x.price)}              ${euro(sub)}`});let now=new Date();let txt=`          MINI MARCHÉ\n       Ticket de caisse\n--------------------------------\n${now.toLocaleDateString('fr-FR')}  ${now.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}\n--------------------------------\n${lines.join('\n')}\n--------------------------------\nTOTAL                 ${euro(total)}\n\n       Merci et à bientôt !\n       Jeu de caisse fictif`;if(given!==null){txt+=`\nPayé                  ${euro(given/100)}\nMonnaie               ${euro((given-cartCents())/100)}`;}$('receipt').textContent=txt;$('receiptCard').classList.remove('hidden');$('receiptCard').scrollIntoView({behavior:'smooth'});}
+function makeReceipt(){let arr=[...cart.entries()];if(!arr.length){$('status').textContent="Ajoute au moins un article avant d'encaisser.";return;}let given=givenCents();if(given!==null&&!(given>=cartCents())){$('receiptCard').classList.add('hidden');$('change').onclick();return;}let total=0,lines=arr.map(([k,q])=>{let x=items.find(a=>a.code===k),sub=x.price*q;total+=sub;return `${x.name}\n ${q} x ${euro(x.price)}              ${euro(sub)}`});let now=new Date();let txt=`          SLIME MARKET\n       Ticket de caisse\n--------------------------------\n${now.toLocaleDateString('fr-FR')}  ${now.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}\n--------------------------------\n${lines.join('\n')}\n--------------------------------\nTOTAL                 ${euro(total)}\n\n       Merci et à bientôt !\n       Jeu de caisse fictif`;if(given!==null){txt+=`\nPayé                  ${euro(given/100)}\nMonnaie               ${euro((given-cartCents())/100)}`;}$('receipt').textContent=txt;$('receiptCard').classList.remove('hidden');$('receiptCard').scrollIntoView({behavior:'smooth'});}
 $('pay').onclick=makeReceipt;$('print').onclick=()=>window.print();$('newSale').onclick=()=>{cart.clear();$('given').value='';$('changeResult').textContent='';$('receiptCard').classList.add('hidden');render();window.scrollTo({top:0,behavior:'smooth'});};
 renderProducts();render();
 </script>
