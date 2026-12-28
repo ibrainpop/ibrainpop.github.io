@@ -65,16 +65,16 @@ footer{text-align:center;color:#7b817b;font-size:12px;padding:8px 12px 25px}
 <script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.23.0/umd/index.min.js" integrity="sha384-0ASr5PEWAMtTnWsn0PzKmioHVDA4+QqFiJr94io/0DCrGP6E1gRAmbO6O8y5WZW9" crossorigin="anonymous"></script>
 <script>
 const items=[
-{name:"Pâtes spaghetti 500 g",price:1.49,code:"PATES SPAGHETTI 500G"},
-{name:"Lait demi-écrémé 1 L",price:1.15,code:"LAIT DEMI ECREME 1L"},
-{name:"Café moulu 250 g",price:3.79,code:"CAFE MOULU 250G"},
-{name:"Riz basmati 1 kg",price:2.89,code:"RIZ BASMATI 1KG"},
-{name:"Huile d’olive 75 cl",price:6.50,code:"HUILE OLIVE 75CL"},
-{name:"Œufs x6",price:2.35,code:"OEUFS X6"},
-{name:"Pommes 1 kg",price:2.99,code:"POMMES 1KG"},
-{name:"Yaourts nature x4",price:1.69,code:"YAOURTS NATURE X4"},
-{name:"Chocolat noir 100 g",price:1.29,code:"CHOCOLAT NOIR 100G"},
-{name:"Eau minérale 1,5 L",price:0.65,code:"EAU MINERALE 1.5L"}
+{name:"Pâtes spaghetti 500 g",price:1.49,code:"PATES SPAGHETTI 500G",short:"2001"},
+{name:"Lait demi-écrémé 1 L",price:1.15,code:"LAIT DEMI ECREME 1L",short:"2002"},
+{name:"Café moulu 250 g",price:3.79,code:"CAFE MOULU 250G",short:"2003"},
+{name:"Riz basmati 1 kg",price:2.89,code:"RIZ BASMATI 1KG",short:"2004"},
+{name:"Huile d’olive 75 cl",price:6.50,code:"HUILE OLIVE 75CL",short:"2005"},
+{name:"Œufs x6",price:2.35,code:"OEUFS X6",short:"2006"},
+{name:"Pommes 1 kg",price:2.99,code:"POMMES 1KG",short:"2007"},
+{name:"Yaourts nature x4",price:1.69,code:"YAOURTS NATURE X4",short:"2008"},
+{name:"Chocolat noir 100 g",price:1.29,code:"CHOCOLAT NOIR 100G",short:"2009"},
+{name:"Eau minérale 1,5 L",price:0.65,code:"EAU MINERALE 1.5L",short:"2010"}
 ];
 const euro=n=>n.toLocaleString('fr-FR',{style:'currency',currency:'EUR'});
 const $=id=>document.getElementById(id);let cart=new Map(),stream=null,detector=null,scanLoop=false,lastCode="",lastAt=0;
@@ -83,7 +83,7 @@ const cartCents=()=>[...cart].reduce((s,[k,q])=>s+cents(items.find(x=>x.code===k
 // null = champ vide, NaN = saisie invalide
 const givenCents=()=>{let v=$('given').value.replace(/[\s€]/g,'').replace(',','.');if(!v)return null;return /^(\d+(\.\d{0,2})?|\.\d{1,2})$/.test(v)?cents(Number(v)):NaN;};
 function resetPayment(){$('changeResult').textContent='';$('receiptCard').classList.add('hidden');}
-function findItem(raw){let s=raw.trim().toUpperCase();let parts=s.split('|').map(x=>x.trim());let code=parts[0];return items.find(x=>x.code===code||x.code===s||x.name.toUpperCase()===s||x.code.replaceAll(' ','')===s.replaceAll(' ',''));}
+function findItem(raw){let s=raw.trim().toUpperCase();let parts=s.split('|').map(x=>x.trim());let code=parts[0];return items.find(x=>x.short===code||x.code===code||x.code===s||x.name.toUpperCase()===s||x.code.replaceAll(' ','')===s.replaceAll(' ',''));}
 function add(item){if(!item){$('status').textContent="Code non reconnu. Choisis l'article dans la liste ci-dessous.";return;}cart.set(item.code,(cart.get(item.code)||0)+1);render();$('status').textContent=item.name+" ajouté au panier.";}
 function renderProducts(){$('products').innerHTML=items.map((x,i)=>`<button class="prod" data-i="${i}">${x.name}<small>${euro(x.price)}</small></button>`).join('');document.querySelectorAll('.prod').forEach(b=>b.onclick=()=>add(items[+b.dataset.i]));}
 function render(){resetPayment();let total=0;let arr=[...cart.entries()];$('cart').innerHTML=arr.length?arr.map(([code,q])=>{let x=items.find(a=>a.code===code),sub=x.price*q;total+=sub;return `<div class="line"><div class="desc">${x.name}<div class="muted">${euro(x.price)} l'unité</div></div><div class="qty"><button class="secondary" data-minus="${code}">−</button><b>${q}</b><button class="secondary" data-plus="${code}">+</button></div><strong>${euro(sub)}</strong></div>`}).join(''):'<p class="muted">Le panier est vide. Scanne ou choisis un produit !</p>';$('total').textContent=euro(total);document.querySelectorAll('[data-minus]').forEach(b=>b.onclick=()=>{let k=b.dataset.minus,n=cart.get(k)-1;if(n<=0)cart.delete(k);else cart.set(k,n);render()});document.querySelectorAll('[data-plus]').forEach(b=>b.onclick=()=>{let k=b.dataset.plus;cart.set(k,cart.get(k)+1);render()});}
