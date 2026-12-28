@@ -58,7 +58,7 @@ footer{text-align:center;color:#7b817b;font-size:12px;padding:8px 12px 25px}
 </section>
 <section class="card wide hidden" id="receiptCard">
 <h2>Ticket de caisse</h2><div id="receipt"></div>
-<div class="row" style="margin-top:12px"><button id="print">Imprimer le ticket</button><button id="newSale" class="secondary">Nouvelle vente</button></div>
+<div class="row" style="margin-top:12px"><button id="thermal">🧾 Ticket mini imprimante</button><button id="print" class="secondary">Imprimer</button><button id="newSale" class="secondary">Nouvelle vente</button></div>
 </section>
 </main>
 <footer>Jeu de caisse — monnaie et produits fictifs. Aucun paiement réel.</footer>
@@ -77,7 +77,7 @@ const items=[
 {name:"Eau minérale 1,5 L",price:0.65,code:"EAU MINERALE 1.5L",short:"2010"}
 ];
 const euro=n=>n.toLocaleString('fr-FR',{style:'currency',currency:'EUR'});
-const $=id=>document.getElementById(id);let cart=new Map(),stream=null,detector=null,scanLoop=false,lastCode="",lastAt=0;
+const $=id=>document.getElementById(id);let cart=new Map(),stream=null,detector=null,scanLoop=false,seen=new Map();
 const cents=n=>Math.round(n*100);
 const cartCents=()=>[...cart].reduce((s,[k,q])=>s+cents(items.find(x=>x.code===k).price)*q,0);
 // null = champ vide, NaN = saisie invalide
@@ -100,7 +100,7 @@ async function startScan(){unlockAudio();if(!navigator.mediaDevices?.getUserMedi
 if(!detector){$('start').disabled=false;$('status').textContent="Scanner indisponible. Vérifie ta connexion, ou utilise la saisie manuelle.";return;}
 stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false});$('video').srcObject=stream;$('video').style.display='block';await $('video').play();await tuneCamera(stream.getVideoTracks()[0]);$('stop').disabled=false;$('status').textContent="Pointe la caméra vers un code-barres : l'ajout est automatique.";scanLoop=true;scan(stream);}
 catch(e){stopScan();$('status').textContent="Caméra inaccessible. Vérifie l'autorisation caméra et ouvre cette page en HTTPS.";}}
-async function scan(current){if(!scanLoop||stream!==current)return;try{let found=await detector.detect($('video'));if(found.length&&scanLoop&&stream===current){let raw=found[0].rawValue,now=Date.now();let isNew=raw!==lastCode||now-lastAt>1400;lastCode=raw;lastAt=now;if(isNew){let item=findItem(raw);add(item);if(item){beep();navigator.vibrate?.(80);}else $('status').textContent="Code lu mais inconnu : "+raw;}}}catch(e){$('status').textContent="Lecture impossible. Vérifie ta connexion puis relance le scanner.";}setTimeout(()=>scan(current),40);}
+async function scan(current){if(!scanLoop||stream!==current)return;try{let found=await detector.detect($('video'));if(found.length&&scanLoop&&stream===current){let raw=found[0].rawValue,now=Date.now();let isNew=now-(seen.get(raw)||0)>3000;seen.set(raw,now);if(isNew){let item=findItem(raw);add(item);if(item){beep();navigator.vibrate?.(80);}else $('status').textContent="Code lu mais inconnu : "+raw;}}}catch(e){$('status').textContent="Lecture impossible. Vérifie ta connexion puis relance le scanner.";}setTimeout(()=>scan(current),40);}
 function stopScan(){scanLoop=false;if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$('video').style.display='none';$('start').disabled=false;$('stop').disabled=true;}
 $('start').onclick=startScan;$('stop').onclick=stopScan;
 function manualAdd(){unlockAudio();let raw=$('manual').value;let x=findItem(raw);if(!x){let s=raw.trim().toLowerCase();x=items.find(a=>a.name.toLowerCase().includes(s)&&s.length>2);}add(x);if(x)beep();$('manual').value='';}
@@ -108,8 +108,24 @@ $('addManual').onclick=manualAdd;$('manual').addEventListener('keydown',e=>{if(e
 $('clear').onclick=()=>{cart.clear();render();$('changeResult').textContent='';};
 $('change').onclick=()=>{let total=cartCents(),given=givenCents();$('changeResult').textContent=given===null?'Saisis la somme donnée.':Number.isNaN(given)?'Somme non valide (ex. 20,00).':given<total?'Il manque '+euro((total-given)/100):'Monnaie à rendre : '+euro((given-total)/100);};
 $('given').addEventListener('input',resetPayment);
-function makeReceipt(){let arr=[...cart.entries()];if(!arr.length){$('status').textContent="Ajoute au moins un article avant d'encaisser.";return;}let given=givenCents();if(given!==null&&!(given>=cartCents())){$('receiptCard').classList.add('hidden');$('change').onclick();return;}let total=0,lines=arr.map(([k,q])=>{let x=items.find(a=>a.code===k),sub=x.price*q;total+=sub;return `${x.name}\n ${q} x ${euro(x.price)}              ${euro(sub)}`});let now=new Date();let txt=`          SLIME MARKET\n       Ticket de caisse\n--------------------------------\n${now.toLocaleDateString('fr-FR')}  ${now.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}\n--------------------------------\n${lines.join('\n')}\n--------------------------------\nTOTAL                 ${euro(total)}\n\n       Merci et à bientôt !\n       Jeu de caisse fictif`;if(given!==null){txt+=`\nPayé                  ${euro(given/100)}\nMonnaie               ${euro((given-cartCents())/100)}`;}$('receipt').textContent=txt;$('receiptCard').classList.remove('hidden');$('receiptCard').scrollIntoView({behavior:'smooth'});}
-$('pay').onclick=makeReceipt;$('print').onclick=()=>window.print();$('newSale').onclick=()=>{cart.clear();$('given').value='';$('changeResult').textContent='';$('receiptCard').classList.add('hidden');render();window.scrollTo({top:0,behavior:'smooth'});};
+let ticketFile=null;
+// Image de 384 points de large : la largeur imprimable de la mini imprimante (203 dpi)
+function makeTicketImage(){ticketFile=null;const c=document.createElement('canvas'),x=c.getContext('2d'),ops=[];let y=10;
+const text=(t,size,align='left',bold=false)=>{y+=size+8;ops.push({t,size,align,bold,y});};
+const pair=(a,b,size,bold=false)=>{text(a,size,'left',bold);ops.push({t:b,size,align:'right',bold,y});};
+const sep=()=>{y+=18;ops.push({line:true,y});};
+const now=new Date(),given=givenCents(),total=cartCents();
+text('SLIME MARKET',38,'center',true);text('Ticket de caisse',24,'center');text(now.toLocaleDateString('fr-FR')+'  '+now.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}),22,'center');sep();
+for(const [k,q] of cart){const it=items.find(a=>a.code===k);text(it.name,24,'left',true);pair(q+' x '+euro(it.price),euro(cents(it.price)*q/100),24);}
+sep();pair('TOTAL',euro(total/100),32,true);if(given!==null){pair('Payé',euro(given/100),24);pair('Monnaie',euro((given-total)/100),24);}
+sep();text('Merci et à bientôt !',24,'center',true);text('Jeu de caisse fictif',20,'center');
+c.width=384;c.height=y+60;x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.fillStyle='#000';
+for(const o of ops){if(o.line){for(let i=8;i<376;i+=16)x.fillRect(i,o.y,9,3);continue;}x.font=(o.bold?'bold ':'')+o.size+'px Arial,sans-serif';x.textAlign=o.align;x.fillText(o.t,o.align==='center'?192:o.align==='right'?376:8,o.y,368);}
+c.toBlob(b=>{if(b)ticketFile=new File([b],'ticket-slime-market.png',{type:'image/png'});},'image/png');}
+// Sur telephone : menu de partage (enregistrer l'image ou l'ouvrir dans l'application d'impression)
+async function shareTicket(){if(!ticketFile)return;if(navigator.canShare?.({files:[ticketFile]})){try{await navigator.share({files:[ticketFile]});return;}catch(e){if(e.name==='AbortError')return;}}const a=document.createElement('a');a.href=URL.createObjectURL(ticketFile);a.download=ticketFile.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000);}
+function makeReceipt(){let arr=[...cart.entries()];if(!arr.length){$('status').textContent="Ajoute au moins un article avant d'encaisser.";return;}let given=givenCents();if(given!==null&&!(given>=cartCents())){$('receiptCard').classList.add('hidden');$('change').onclick();return;}let total=0,lines=arr.map(([k,q])=>{let x=items.find(a=>a.code===k),sub=x.price*q;total+=sub;return `${x.name}\n ${q} x ${euro(x.price)}              ${euro(sub)}`});let now=new Date();let txt=`          SLIME MARKET\n       Ticket de caisse\n--------------------------------\n${now.toLocaleDateString('fr-FR')}  ${now.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}\n--------------------------------\n${lines.join('\n')}\n--------------------------------\nTOTAL                 ${euro(total)}\n\n       Merci et à bientôt !\n       Jeu de caisse fictif`;if(given!==null){txt+=`\nPayé                  ${euro(given/100)}\nMonnaie               ${euro((given-cartCents())/100)}`;}$('receipt').textContent=txt;makeTicketImage();$('receiptCard').classList.remove('hidden');$('receiptCard').scrollIntoView({behavior:'smooth'});}
+$('pay').onclick=makeReceipt;$('print').onclick=()=>window.print();$('thermal').onclick=shareTicket;$('newSale').onclick=()=>{cart.clear();$('given').value='';$('changeResult').textContent='';$('receiptCard').classList.add('hidden');render();window.scrollTo({top:0,behavior:'smooth'});};
 renderProducts();render();
 </script>
 <style>@media print{header,main>.card:not(#receiptCard),footer,#receiptCard h2,#receiptCard .row{display:none!important}body{background:white}#receiptCard{display:block!important;border:0;box-shadow:none}main{display:block;padding:0}#receipt{border:0}}</style>
