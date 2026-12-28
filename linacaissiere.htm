@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#176b55">
+<title>Mini Marché — Ma petite caisse</title>
+<style>
+:root{--green:#176b55;--dark:#17352d;--cream:#f7f5ef;--line:#e4e0d6;--orange:#f2a93b}
+*{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--dark);font:16px system-ui,-apple-system,Segoe UI,sans-serif}
+header{background:var(--green);color:white;padding:20px 16px 18px;text-align:center}
+header h1{margin:0;font-size:25px}header p{margin:4px 0 0;opacity:.9;font-size:13px}
+main{max-width:760px;margin:auto;padding:14px;display:grid;gap:13px}
+.card{background:white;border:1px solid var(--line);border-radius:17px;padding:15px;box-shadow:0 3px 12px #17352d0a}
+h2{font-size:18px;margin:0 0 11px}.row{display:flex;gap:8px;align-items:center}.row>*{min-width:0}
+button,input{font:inherit;border-radius:11px}button{border:0;padding:11px 14px;background:var(--green);color:white;font-weight:650;cursor:pointer}button.secondary{background:#eaf1ed;color:var(--green)}button.warn{background:#fff0e8;color:#a34222}button:disabled{opacity:.45}
+input{border:1px solid #cfcfc7;padding:11px;width:100%;background:white;color:var(--dark)}
+#video{width:100%;max-height:270px;object-fit:cover;background:#17231f;border-radius:12px;display:none;margin-top:10px}
+.status{font-size:13px;color:#66766f;margin-top:8px;min-height:18px}
+.products{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.prod{border:1px solid var(--line);border-radius:12px;padding:10px;text-align:left;background:#fff;color:var(--dark);font-weight:600}
+.prod small{display:block;color:#6b766f;font-weight:400;margin-top:3px}
+.line{display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid #eee}
+.line:last-child{border:0}.line .desc{flex:1}.line strong{white-space:nowrap}.qty{display:flex;align-items:center;gap:5px}.qty button{padding:5px 10px}
+.total{display:flex;justify-content:space-between;align-items:center;font-size:22px;font-weight:800;padding-top:12px}
+.muted{font-size:12px;color:#6b766f}.hidden{display:none!important}
+#receipt{font-family:ui-monospace,monospace;background:#fffdf7;border:1px dashed #aaa;padding:16px;white-space:pre-wrap;font-size:13px;line-height:1.5}
+footer{text-align:center;color:#7b817b;font-size:12px;padding:8px 12px 25px}
+@media(min-width:650px){main{grid-template-columns:1fr 1fr}.wide{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<header><h1>🛒 Mini Marché</h1><p>La petite caisse de la maison</p></header>
+<main>
+<section class="card wide">
+<h2>Scanner un article</h2>
+<div class="row"><button id="start">📷 Ouvrir le scanner</button><button id="stop" class="secondary" disabled>Arrêter</button></div>
+<video id="video" playsinline muted></video>
+<div id="status" class="status">Appuie sur « Ouvrir le scanner » et autorise la caméra.</div>
+<div class="muted">Astuce : tu peux aussi utiliser un lecteur USB/Bluetooth ou saisir le code manuellement.</div>
+<div class="row" style="margin-top:10px"><input id="manual" placeholder="Code-barres ou nom de l'article"><button id="addManual">Ajouter</button></div>
+</section>
+<section class="card">
+<h2>Choisir un article</h2>
+<div class="products" id="products"></div>
+</section>
+<section class="card">
+<h2>Mon panier</h2>
+<div id="cart"><p class="muted">Le panier est vide. Scanne ou choisis un produit !</p></div>
+<div class="total"><span>Total</span><span id="total">0,00 €</span></div>
+<div class="row" style="margin-top:12px"><button id="pay" style="flex:1">Encaisser</button><button id="clear" class="warn">Vider</button></div>
+</section>
+<section class="card">
+<h2>Rendre la monnaie</h2>
+<label class="muted" for="given">Somme donnée par la cliente (€)</label>
+<div class="row" style="margin-top:5px"><input id="given" inputmode="decimal" placeholder="Ex. 20,00"><button id="change" class="secondary">Calculer</button></div>
+<div id="changeResult" class="status"></div>
+</section>
+<section class="card wide hidden" id="receiptCard">
+<h2>Ticket de caisse</h2><div id="receipt"></div>
+<div class="row" style="margin-top:12px"><button id="print">Imprimer le ticket</button><button id="newSale" class="secondary">Nouvelle vente</button></div>
+</section>
+</main>
+<footer>Jeu de caisse — monnaie et produits fictifs. Aucun paiement réel.</footer>
+<script>
+const items=[
+{name:"Pâtes spaghetti 500 g",price:1.49,code:"PATES SPAGHETTI 500G"},
+{name:"Lait demi-écrémé 1 L",price:1.15,code:"LAIT DEMI ECREME 1L"},
+{name:"Café moulu 250 g",price:3.79,code:"CAFE MOULU 250G"},
+{name:"Riz basmati 1 kg",price:2.89,code:"RIZ BASMATI 1KG"},
+{name:"Huile d’olive 75 cl",price:6.50,code:"HUILE OLIVE 75CL"},
+{name:"Œufs x6",price:2.35,code:"OEUFS X6"},
+{name:"Pommes 1 kg",price:2.99,code:"POMMES 1KG"},
+{name:"Yaourts nature x4",price:1.69,code:"YAOURTS NATURE X4"},
+{name:"Chocolat noir 100 g",price:1.29,code:"CHOCOLAT NOIR 100G"},
+{name:"Eau minérale 1,5 L",price:0.65,code:"EAU MINERALE 1.5L"}
+];
+const euro=n=>n.toLocaleString('fr-FR',{style:'currency',currency:'EUR'});
+const $=id=>document.getElementById(id);let cart=new Map(),stream=null,detector=null,scanLoop=false,lastCode="",lastAt=0;
+const cents=n=>Math.round(n*100);
+const cartCents=()=>[...cart].reduce((s,[k,q])=>s+cents(items.find(x=>x.code===k).price)*q,0);
+// null = champ vide, NaN = saisie invalide
+const givenCents=()=>{let v=$('given').value.replace(/[\s€]/g,'').replace(',','.');if(!v)return null;return /^(\d+(\.\d{0,2})?|\.\d{1,2})$/.test(v)?cents(Number(v)):NaN;};
+function resetPayment(){$('changeResult').textContent='';$('receiptCard').classList.add('hidden');}
+function findItem(raw){let s=raw.trim().toUpperCase();let parts=s.split('|').map(x=>x.trim());let code=parts[0];return items.find(x=>x.code===code||x.code===s||x.name.toUpperCase()===s||x.code.replaceAll(' ','')===s.replaceAll(' ',''));}
+function add(item){if(!item){$('status').textContent="Code non reconnu. Choisis l'article dans la liste ci-dessous.";return;}cart.set(item.code,(cart.get(item.code)||0)+1);render();$('status').textContent=item.name+" ajouté au panier.";}
+function renderProducts(){$('products').innerHTML=items.map((x,i)=>`<button class="prod" data-i="${i}">${x.name}<small>${euro(x.price)}</small></button>`).join('');document.querySelectorAll('.prod').forEach(b=>b.onclick=()=>add(items[+b.dataset.i]));}
+function render(){resetPayment();let total=0;let arr=[...cart.entries()];$('cart').innerHTML=arr.length?arr.map(([code,q])=>{let x=items.find(a=>a.code===code),sub=x.price*q;total+=sub;return `<div class="line"><div class="desc">${x.name}<div class="muted">${euro(x.price)} l'unité</div></div><div class="qty"><button class="secondary" data-minus="${code}">−</button><b>${q}</b><button class="secondary" data-plus="${code}">+</button></div><strong>${euro(sub)}</strong></div>`}).join(''):'<p class="muted">Le panier est vide. Scanne ou choisis un produit !</p>';$('total').textContent=euro(total);document.querySelectorAll('[data-minus]').forEach(b=>b.onclick=()=>{let k=b.dataset.minus,n=cart.get(k)-1;if(n<=0)cart.delete(k);else cart.set(k,n);render()});document.querySelectorAll('[data-plus]').forEach(b=>b.onclick=()=>{let k=b.dataset.plus;cart.set(k,cart.get(k)+1);render()});}
+async function startScan(){if(!('BarcodeDetector'in window)){ $('status').textContent="Le scan caméra n'est pas pris en charge par ce navigateur. Utilise la saisie manuelle ou un lecteur Bluetooth.";return;}try{let supported=await BarcodeDetector.getSupportedFormats();if(!supported.includes('code_128')){$('status').textContent="Ce navigateur ne reconnaît pas le format Code 128. Utilise la saisie manuelle ou un lecteur Bluetooth.";return;}detector=new BarcodeDetector({formats:['code_128']});stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});$('video').srcObject=stream;$('video').style.display='block';await $('video').play();$('start').disabled=true;$('stop').disabled=false;$('status').textContent="Pointe la caméra vers un code-barres.";scanLoop=true;scan();}
+catch(e){$('status').textContent="Caméra inaccessible. Vérifie l'autorisation caméra et ouvre cette page en HTTPS.";}}
+async function scan(){if(!scanLoop||!stream)return;try{let found=await detector.detect($('video'));if(found.length){let raw=found[0].rawValue,now=Date.now();let isNew=raw!==lastCode||now-lastAt>1400;lastCode=raw;lastAt=now;if(isNew)add(findItem(raw));}}catch(e){}requestAnimationFrame(scan);}
+function stopScan(){scanLoop=false;if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$('video').style.display='none';$('start').disabled=false;$('stop').disabled=true;}
+$('start').onclick=startScan;$('stop').onclick=stopScan;
+function manualAdd(){let raw=$('manual').value;let x=findItem(raw);if(!x){let s=raw.trim().toLowerCase();x=items.find(a=>a.name.toLowerCase().includes(s)&&s.length>2);}add(x);$('manual').value='';}
+$('addManual').onclick=manualAdd;$('manual').addEventListener('keydown',e=>{if(e.key==='Enter')manualAdd()});
+$('clear').onclick=()=>{cart.clear();render();$('changeResult').textContent='';};
+$('change').onclick=()=>{let total=cartCents(),given=givenCents();$('changeResult').textContent=given===null?'Saisis la somme donnée.':Number.isNaN(given)?'Somme non valide (ex. 20,00).':given<total?'Il manque '+euro((total-given)/100):'Monnaie à rendre : '+euro((given-total)/100);};
+$('given').addEventListener('input',resetPayment);
+function makeReceipt(){let arr=[...cart.entries()];if(!arr.length){$('status').textContent="Ajoute au moins un article avant d'encaisser.";return;}let given=givenCents();if(given!==null&&!(given>=cartCents())){$('receiptCard').classList.add('hidden');$('change').onclick();return;}let total=0,lines=arr.map(([k,q])=>{let x=items.find(a=>a.code===k),sub=x.price*q;total+=sub;return `${x.name}\n ${q} x ${euro(x.price)}              ${euro(sub)}`});let now=new Date();let txt=`          MINI MARCHÉ\n       Ticket de caisse\n--------------------------------\n${now.toLocaleDateString('fr-FR')}  ${now.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}\n--------------------------------\n${lines.join('\n')}\n--------------------------------\nTOTAL                 ${euro(total)}\n\n       Merci et à bientôt !\n       Jeu de caisse fictif`;if(given!==null){txt+=`\nPayé                  ${euro(given/100)}\nMonnaie               ${euro((given-cartCents())/100)}`;}$('receipt').textContent=txt;$('receiptCard').classList.remove('hidden');$('receiptCard').scrollIntoView({behavior:'smooth'});}
+$('pay').onclick=makeReceipt;$('print').onclick=()=>window.print();$('newSale').onclick=()=>{cart.clear();$('given').value='';$('changeResult').textContent='';$('receiptCard').classList.add('hidden');render();window.scrollTo({top:0,behavior:'smooth'});};
+renderProducts();render();
+</script>
+<style>@media print{header,main>.card:not(#receiptCard),footer,#receiptCard h2,#receiptCard .row{display:none!important}body{background:white}#receiptCard{display:block!important;border:0;box-shadow:none}main{display:block;padding:0}#receipt{border:0}}</style>
+</body></html>
